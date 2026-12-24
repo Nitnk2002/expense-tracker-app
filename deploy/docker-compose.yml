@@ -107,6 +107,7 @@ services:
       - backend
 
   ollama:
+    profiles: ["ollama-docker"]
     image: ollama/ollama:latest
     container_name: expense-ollama
     restart: unless-stopped
@@ -124,13 +125,13 @@ services:
     depends_on:
       kafka:
         condition: service_started
-      ollama:
-        condition: service_started
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       PORT: 8010
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434/v1}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
       MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
