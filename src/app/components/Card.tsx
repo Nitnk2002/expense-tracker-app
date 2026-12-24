@@ -31,27 +31,23 @@ export const Card = ({ children, style, variant = 'marketing' }: CardProps) => {
       case 'auth':
         return {
           ...baseStyle,
-          backgroundColor: colors.canvasSoft,
+          backgroundColor: colors.canvas,
           borderRadius: rounded.lg,
           padding: spacing.xl,
-          shadowColor: isDarkMode ? '#fff' : '#000',
-          shadowOffset: { width: 0, height: 8 },
-          shadowOpacity: isDarkMode ? 0.05 : 0.08,
-          shadowRadius: 16,
-          elevation: isDarkMode ? 2 : 4,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: isDarkMode ? 0.15 : 0.04,
+          shadowRadius: 8,
+          elevation: isDarkMode ? 2 : 1,
         };
       case 'marketing':
       default:
         return {
           ...baseStyle,
           backgroundColor: colors.canvas,
-          borderRadius: rounded.md,
+          borderRadius: rounded.lg,
           padding: spacing.lg,
-          shadowColor: isDarkMode ? '#fff' : '#000',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: isDarkMode ? 0.05 : 0.08,
-          shadowRadius: 12,
-          elevation: isDarkMode ? 2 : 4,
+          elevation: 0,
         };
     }
   };

@@ -1,5 +1,5 @@
-import React, { useState, useContext } from 'react';
-import { View, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity, Alert, ActivityIndicator, ToastAndroid } from 'react-native';
+import React, { useState, useContext, useRef, useEffect } from 'react';
+import { View, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity, Alert, ActivityIndicator, ToastAndroid, Animated, TextInput } from 'react-native';
 import { Card } from '../components/Card';
 import { FadeInView } from '../components/FadeInView';
 import { Typography } from '../components/Typography';
@@ -13,8 +13,9 @@ import { ExpenseContext } from '../context/ExpenseContext';
 // Removed useDialog
 import { apiClient, EXPENSE_API_BASE_URL } from '../api/apiClient';
 import { useAutoScan } from '../hooks/useAutoScan';
+import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 
-const DS_API_BASE_URL = 'https://nitnkumar-expense-ai.hf.space/ds';
+const DS_API_BASE_URL = 'https://nitnkumar-expense-ai.hf.space/auth';
 
 const AddExpense = ({ navigation }: any) => {
   const { colors, isDarkMode } = useTheme();
@@ -31,7 +32,17 @@ const AddExpense = ({ navigation }: any) => {
   const [notes, setNotes] = useState('');
   const [categoriesList, setCategoriesList] = useState(['Food', 'Transport', 'Shopping', 'Bills', 'Entertainment', 'Health', 'General', 'Salary']);
 
-  React.useEffect(() => {
+  const bgAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(bgAnim, {
+      toValue: type === 'expense' ? 0 : 1,
+      duration: 400,
+      useNativeDriver: false,
+    }).start();
+  }, [type]);
+
+  useEffect(() => {
     const fetchCategories = async () => {
       try {
         const categoriesRes = await apiClient(`/expense/v1/categories?userId=${userId}`, {
@@ -63,7 +74,7 @@ const AddExpense = ({ navigation }: any) => {
 
     setLoading(true);
     try {
-      const finalAmount = type === 'expense' ? Math.abs(parseFloat(amount)) : -Math.abs(parseFloat(amount));
+      const finalAmount = type === 'expense' ? -Math.abs(parseFloat(amount)) : Math.abs(parseFloat(amount));
 
       const expenseData = {
         user_id: userId,
@@ -108,10 +119,54 @@ const AddExpense = ({ navigation }: any) => {
     }
   };
 
-  const handleBulkScan = () => {
-    // Determine if it's bulk (lookback > 1)
+  const handleBulkScan = async () => {
+    // lookback > 1 day means historical/bulk — skip lastScanTime guard
     const isBulk = lookbackDays > 1;
-    scanSms(lookbackDays, isBulk);
+    await scanSms(lookbackDays, isBulk);
+  };
+
+  const handleScanReceipt = async () => {
+    try {
+      const result = await launchImageLibrary({
+        mediaType: 'photo',
+        includeBase64: true,
+      });
+
+      if (result.didCancel) return;
+      if (result.errorMessage) {
+        ToastAndroid.show('Image Picker error: ' + result.errorMessage, ToastAndroid.SHORT);
+        return;
+      }
+      
+      const asset = result.assets?.[0];
+      if (asset?.base64) {
+        setLoading(true);
+        try {
+          const res = await apiClient('/v1/ds/receipt', {
+            method: 'POST',
+            baseUrl: DS_API_BASE_URL,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image: asset.base64 })
+          });
+          
+          if (res.ok) {
+            const data = await res.json();
+            if (data.amount) setAmount(data.amount.toString());
+            if (data.merchant) setMerchant(data.merchant);
+            setType('expense');
+            ToastAndroid.show('Receipt scanned successfully!', ToastAndroid.SHORT);
+          } else {
+             ToastAndroid.show('Failed to scan receipt', ToastAndroid.SHORT);
+          }
+        } catch (e) {
+           ToastAndroid.show('Error scanning receipt', ToastAndroid.SHORT);
+        } finally {
+          setLoading(false);
+        }
+      }
+    } catch (e) {
+      console.warn(e);
+    }
   };
 
   const dynamicStyles = {
@@ -146,6 +201,11 @@ const AddExpense = ({ navigation }: any) => {
     },
   };
 
+  const backgroundColor = bgAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [isDarkMode ? '#3b1c1c' : '#ffebee', isDarkMode ? '#1b3320' : '#e8f5e9']
+  });
+
   return (
     <SafeAreaView style={dynamicStyles.screen}>
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
@@ -179,11 +239,20 @@ const AddExpense = ({ navigation }: any) => {
                   <Typography variant="bodyMd">{scanProgress || 'Scanning...'}</Typography>
                 </View>
               ) : (
-                <Button 
-                  title={`Scan Last ${lookbackDays === 1 ? 'Day' : lookbackDays + ' Days'}`} 
-                  onPress={handleBulkScan} 
-                  variant="outline"
-                />
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
+                  <Button 
+                    title={`Scan SMS`} 
+                    onPress={handleBulkScan} 
+                    variant="outline"
+                    style={{ flex: 1 }}
+                  />
+                  <Button 
+                    title={`Scan Receipt (AI)`} 
+                    onPress={handleScanReceipt} 
+                    variant="primary"
+                    style={{ flex: 1 }}
+                  />
+                </View>
               )}
             </Card>
           </FadeInView>
@@ -213,15 +282,19 @@ const AddExpense = ({ navigation }: any) => {
           </FadeInView>
 
           <FadeInView delay={300}>
-            <Card variant="soft" style={styles.formCard}>
-              <View style={styles.formGroup}>
-                <Typography variant="captionMono" style={styles.label}>AMOUNT (₹)</Typography>
-                <Input 
-                  placeholder="0.00" 
-                  value={amount} 
-                  onChangeText={setAmount} 
-                  keyboardType="decimal-pad" 
-                  variant="lg"
+            <Animated.View style={[styles.formCard, { backgroundColor, borderRadius: rounded.lg }]}>
+              
+              {/* Massive Amount Input */}
+              <View style={styles.massiveInputContainer}>
+                <Typography variant="displayLg" style={{ color: type === 'expense' ? colors.error : colors.success, marginRight: spacing.xs }}>₹</Typography>
+                <TextInput
+                  style={[styles.massiveInput, { color: type === 'expense' ? colors.error : colors.success }]}
+                  placeholder="0.00"
+                  placeholderTextColor={colors.mute}
+                  value={amount}
+                  onChangeText={setAmount}
+                  keyboardType="decimal-pad"
+                  autoFocus
                 />
               </View>
 
@@ -310,7 +383,7 @@ const AddExpense = ({ navigation }: any) => {
                   </View>
                 )}
               </View>
-            </Card>
+            </Animated.View>
           </FadeInView>
         </View>
       </ScrollView>
@@ -363,6 +436,24 @@ const styles = StyleSheet.create({
   },
   formCard: {
     padding: spacing.lg,
+    overflow: 'hidden',
+  },
+  massiveInputContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: spacing['2xl'],
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(0,0,0,0.05)',
+    marginBottom: spacing.xl,
+  },
+  massiveInput: {
+    fontSize: 56,
+    fontWeight: 'bold',
+    padding: 0,
+    margin: 0,
+    minWidth: 150,
+    textAlign: 'center',
   },
   formGroup: {
     marginBottom: spacing.md,

@@ -9,14 +9,13 @@ import { Logo } from '../components/Logo';
 import { spacing, rounded } from '../theme/tokens';
 import { useTheme } from '../context/ThemeContext';
 import { ExpenseContext } from '../context/ExpenseContext';
+import { apiClient, DS_API_BASE_URL } from '../api/apiClient';
 
 type Message = {
   id: string;
   text: string;
   isUser: boolean;
 };
-
-const DS_API_BASE_URL = 'https://nitnkumar-expense-ai.hf.space/ds';
 
 const Chatbot = ({ navigation }: any) => {
   const { colors } = useTheme();
@@ -79,11 +78,9 @@ const Chatbot = ({ navigation }: any) => {
     setIsLoading(true);
 
     try {
-      const response = await fetch(`${DS_API_BASE_URL}/v1/ds/chat`, {
+      const response = await apiClient('/v1/ds/chat', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        baseUrl: DS_API_BASE_URL,
         body: JSON.stringify({
           query: userMessage.text,
           expenses: expenses,

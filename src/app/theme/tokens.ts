@@ -1,45 +1,45 @@
 export const lightColors = {
   primary: '#059669', // Rich Emerald Green for money/fintech feel
   onPrimary: '#ffffff',
-  ink: '#0f172a', // Deep slate instead of pure black for softer contrast
-  body: '#475569', // Slate 600 for body text
-  mute: '#94a3b8', // Slate 400 for muted text
-  hairline: '#e2e8f0', // Slate 200 for borders
-  hairlineStrong: '#cbd5e1', // Slate 300
+  ink: '#111827', // Crisp high-contrast ink
+  body: '#4b5563',
+  mute: '#6b7280',
+  hairline: '#e5e7eb',
+  hairlineStrong: '#d1d5db',
   canvas: '#ffffff',
-  canvasSoft: '#f8fafc', // Slate 50 for very subtle backgrounds
-  canvasSoft2: '#f1f5f9', // Slate 100 for slightly deeper backgrounds
-  link: '#0284c7', // Sky 600
+  canvasSoft: '#f9fafb',
+  canvasSoft2: '#f3f4f6',
+  link: '#0284c7',
   linkDeep: '#0369a1',
-  success: '#10b981',
-  error: '#ef4444',
+  success: '#059669',
+  error: '#dc2626',
   errorSoft: '#fee2e2',
   errorDeep: '#b91c1c',
-  warning: '#f59e0b',
-  text: '#0f172a', // Added for generic text
-  border: '#e2e8f0', // Added for generic border
+  warning: '#d97706',
+  text: '#111827',
+  border: '#e5e7eb',
 };
 
 export const darkColors = {
-  primary: '#10b981', // Slightly brighter emerald for dark mode
+  primary: '#10b981',
   onPrimary: '#ffffff',
-  ink: '#f8fafc', // Inverted text
-  body: '#cbd5e1', // Slate 300 for body text
-  mute: '#64748b', // Slate 500 for muted text
-  hairline: '#334155', // Slate 700 for borders
-  hairlineStrong: '#475569', // Slate 600
-  canvas: '#0f172a', // Deep slate for background
-  canvasSoft: '#1e293b', // Slate 800 for slightly elevated backgrounds
-  canvasSoft2: '#334155', // Slate 700 for deeper backgrounds
-  link: '#38bdf8', // Sky 400
-  linkDeep: '#7dd3fc', // Sky 300
+  ink: '#f9fafb',
+  body: '#d1d5db',
+  mute: '#9ca3af',
+  hairline: '#27272a',
+  hairlineStrong: '#3f3f46',
+  canvas: '#111315',
+  canvasSoft: '#181a1f',
+  canvasSoft2: '#22252b',
+  link: '#38bdf8',
+  linkDeep: '#7dd3fc',
   success: '#34d399',
   error: '#f87171',
   errorSoft: '#7f1d1d',
   errorDeep: '#ef4444',
   warning: '#fbbf24',
-  text: '#f8fafc',
-  border: '#334155',
+  text: '#f9fafb',
+  border: '#27272a',
 };
 
 export type ThemeColors = typeof lightColors;

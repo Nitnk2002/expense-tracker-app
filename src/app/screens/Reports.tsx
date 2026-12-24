@@ -1,6 +1,6 @@
-import React, { useEffect, useState, useContext } from 'react';
-import { View, StyleSheet, SafeAreaView, ScrollView, ActivityIndicator, TouchableOpacity, ToastAndroid } from 'react-native';
-import Svg, { Polyline, Defs, LinearGradient, Stop } from 'react-native-svg';
+import React, { useEffect, useState, useContext, useRef } from 'react';
+import { View, StyleSheet, SafeAreaView, ScrollView, ActivityIndicator, TouchableOpacity, ToastAndroid, Animated } from 'react-native';
+import Svg, { Polyline, Defs, LinearGradient, Stop, Circle, G } from 'react-native-svg';
 import { FadeInView } from '../components/FadeInView';
 import { Logo } from '../components/Logo';
 import { Typography } from '../components/Typography';
@@ -123,6 +123,40 @@ const Reports = ({ navigation }: any) => {
 
   const fillPoints = `${points} ${CHART_WIDTH},${CHART_HEIGHT} 0,${CHART_HEIGHT}`;
 
+  // Animations
+  const chartAnim = useRef(new Animated.Value(0)).current;
+  const AnimatedPolyline = Animated.createAnimatedComponent(Polyline);
+  const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
+  useEffect(() => {
+    chartAnim.setValue(0);
+    Animated.timing(chartAnim, {
+      toValue: 1,
+      duration: 1200,
+      useNativeDriver: true,
+    }).start();
+  }, [period, expenses]);
+
+  const lineLength = 1000; // approximation
+  const strokeDashoffsetLine = chartAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [lineLength, 0],
+  });
+
+  const donutCircumference = 2 * Math.PI * 60; // r=60
+  let currentDonutOffset = 0;
+  const donutSlices = topCategories.map((cat, i) => {
+    const strokeLength = (cat.percentage / 100) * donutCircumference;
+    const offset = donutCircumference - currentDonutOffset;
+    currentDonutOffset += strokeLength;
+    
+    // Assign beautiful colors
+    const colorsList = ['#F43F5E', '#8B5CF6', '#3B82F6', '#10B981', '#F59E0B', '#64748B'];
+    const sliceColor = colorsList[i % colorsList.length];
+
+    return { ...cat, strokeLength, offset, sliceColor };
+  });
+
   const dynamicStyles = {
     screen: {
       flex: 1,
@@ -196,13 +230,15 @@ const Reports = ({ navigation }: any) => {
                       </LinearGradient>
                     </Defs>
                     <Polyline points={fillPoints} fill="url(#grad)" stroke="none" />
-                    <Polyline 
+                    <AnimatedPolyline 
                       points={points} 
                       fill="none" 
                       stroke={colors.error} 
                       strokeWidth="3" 
                       strokeLinejoin="round" 
                       strokeLinecap="round" 
+                      strokeDasharray={lineLength}
+                      strokeDashoffset={strokeDashoffsetLine}
                     />
                   </Svg>
                 </View>
@@ -218,26 +254,58 @@ const Reports = ({ navigation }: any) => {
               </Card>
             </View>
 
-            {/* Category Breakdown */}
+            {/* Category Breakdown Donut */}
             <View style={styles.section}>
               <Typography variant="captionMono" style={[styles.sectionTitle, { color: colors.mute }]}>CATEGORY BREAKDOWN</Typography>
               <Card variant="marketing" style={styles.listCard}>
-                {topCategories.length > 0 ? (
-                  topCategories.map((item, index) => (
-                    <View key={index} style={[styles.listItem, index !== topCategories.length - 1 && styles.borderBottom, index !== topCategories.length - 1 && dynamicStyles.borderBottom]}>
-                      <View style={{ flex: 1, marginRight: spacing.md }}>
-                        <View style={styles.categoryHeader}>
-                          <Typography variant="bodyMdStrong">{item.category}</Typography>
-                          <Typography variant="bodyMdStrong" style={{ color: colors.error }}>₹{item.amount.toFixed(2)}</Typography>
-                        </View>
-                        {/* Progress Bar */}
-                        <View style={[styles.progressBarBg, { backgroundColor: colors.canvasSoft2 }]}>
-                          <View style={[styles.progressBarFill, { width: `${item.percentage}%`, backgroundColor: colors.primary }]} />
-                        </View>
+                
+                {donutSlices.length > 0 ? (
+                  <View style={styles.donutContainer}>
+                    <View style={styles.donutSvgWrapper}>
+                      <Svg width="160" height="160" viewBox="0 0 160 160">
+                        <G rotation="-90" origin="80, 80">
+                          {donutSlices.map((slice, idx) => {
+                            const animatedDashoffset = chartAnim.interpolate({
+                              inputRange: [0, 1],
+                              outputRange: [donutCircumference, slice.offset]
+                            });
+                            return (
+                              <AnimatedCircle
+                                key={idx}
+                                cx="80"
+                                cy="80"
+                                r="60"
+                                stroke={slice.sliceColor}
+                                strokeWidth="20"
+                                fill="transparent"
+                                strokeDasharray={donutCircumference}
+                                strokeDashoffset={animatedDashoffset}
+                                strokeLinecap="round"
+                              />
+                            );
+                          })}
+                        </G>
+                      </Svg>
+                      {/* Center label */}
+                      <View style={styles.donutCenterLabel}>
+                        <Typography variant="bodySmStrong" style={{color: colors.mute}}>Top</Typography>
+                        <Typography variant="bodyMdStrong" style={{color: donutSlices[0].sliceColor}}>{donutSlices[0].category}</Typography>
                       </View>
-                      <Typography variant="captionMono" style={[styles.percentageText, { color: colors.mute, width: 40, textAlign: 'right' }]}>{item.percentage.toFixed(0)}%</Typography>
                     </View>
-                  ))
+
+                    {/* Legend */}
+                    <View style={styles.donutLegend}>
+                      {donutSlices.slice(0, 5).map((slice, idx) => (
+                        <View key={idx} style={styles.legendItem}>
+                          <View style={[styles.legendDot, { backgroundColor: slice.sliceColor }]} />
+                          <View style={{ flex: 1 }}>
+                            <Typography variant="bodySmStrong">{slice.category}</Typography>
+                          </View>
+                          <Typography variant="bodySmStrong">₹{slice.amount.toFixed(0)}</Typography>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
                 ) : (
                   <View style={styles.emptyState}>
                     <Typography variant="bodyMd" style={{ color: colors.mute }}>No category data available.</Typography>
@@ -340,24 +408,37 @@ const styles = StyleSheet.create({
   borderBottom: {
     borderBottomWidth: 1,
   },
-  categoryHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  donutContainer: {
+    padding: spacing.xl,
     alignItems: 'center',
-    marginBottom: spacing.xs,
   },
-  progressBarBg: {
-    height: 6,
-    borderRadius: rounded.full,
+  donutSvgWrapper: {
+    position: 'relative',
+    width: 160,
+    height: 160,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: spacing.xl,
+  },
+  donutCenterLabel: {
+    position: 'absolute',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  donutLegend: {
     width: '100%',
-    overflow: 'hidden',
+    marginTop: spacing.md,
   },
-  progressBarFill: {
-    height: '100%',
-    borderRadius: rounded.full,
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.sm,
   },
-  percentageText: {
-    marginTop: 2,
+  legendDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    marginRight: spacing.sm,
   },
   emptyState: {
     padding: spacing.lg,

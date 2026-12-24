@@ -78,16 +78,16 @@ const Login = ({ navigation }: any) => {
         <Card variant="auth" style={styles.authCard}>
           <FadeInView delay={100} style={styles.header}>
             <Typography variant="displaySm" style={styles.title}>
-              Log In
+              Sign in
             </Typography>
             <Typography variant="bodySm" style={[styles.subtitle, { color: colors.mute }]}>
-              Enter your credentials to continue.
+              Enter your username and password to continue.
             </Typography>
           </FadeInView>
 
           <FadeInView delay={200} style={styles.formGroup}>
-            <Typography variant="captionMono" style={styles.label}>
-              USERNAME
+            <Typography variant="bodySmStrong" style={styles.label}>
+              Username
             </Typography>
             <Input
               placeholder="Username"
@@ -98,8 +98,8 @@ const Login = ({ navigation }: any) => {
           </FadeInView>
 
           <FadeInView delay={300} style={styles.formGroup}>
-            <Typography variant="captionMono" style={styles.label}>
-              PASSWORD
+            <Typography variant="bodySmStrong" style={styles.label}>
+              Password
             </Typography>
             <Input
               placeholder="Password"
@@ -111,12 +111,12 @@ const Login = ({ navigation }: any) => {
 
           <FadeInView delay={400} style={styles.actions}>
             <Button
-              title={loading ? 'Logging in...' : 'Log In'}
+              title={loading ? 'Signing in...' : 'Sign in'}
               onPress={handleLoginSubmit}
               disabled={loading}
             />
             <Button
-              title="Create an Account"
+              title="Create account"
               variant="secondary"
               onPress={gotoSignUp}
               disabled={loading}

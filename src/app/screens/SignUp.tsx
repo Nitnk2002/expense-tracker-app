@@ -99,48 +99,48 @@ const SignUp = ({ navigation }: any) => {
           <Card variant="auth" style={styles.authCard}>
             <FadeInView delay={100} style={styles.header}>
               <Typography variant="displaySm" style={styles.title}>
-                Sign Up
+                Create account
               </Typography>
               <Typography variant="bodySm" style={[styles.subtitle, { color: colors.mute }]}>
-                Create your account to get started.
+                Enter your details to set up your ledger.
               </Typography>
             </FadeInView>
 
             <FadeInView delay={200} style={styles.row}>
               <View style={[styles.formGroup, styles.flexHalf]}>
-                <Typography variant="captionMono" style={styles.label}>FIRST NAME</Typography>
+                <Typography variant="bodySmStrong" style={styles.label}>First name</Typography>
                 <Input placeholder="John" value={firstName} onChangeText={setFirstName} />
               </View>
               <View style={{ width: spacing.md }} />
               <View style={[styles.formGroup, styles.flexHalf]}>
-                <Typography variant="captionMono" style={styles.label}>LAST NAME</Typography>
+                <Typography variant="bodySmStrong" style={styles.label}>Last name</Typography>
                 <Input placeholder="Doe" value={lastName} onChangeText={setLastName} />
               </View>
             </FadeInView>
 
             <FadeInView delay={300} style={styles.formGroup}>
-              <Typography variant="captionMono" style={styles.label}>USERNAME</Typography>
+              <Typography variant="bodySmStrong" style={styles.label}>Username</Typography>
               <Input placeholder="Username" value={userName} onChangeText={setUserName} autoCapitalize="none" />
             </FadeInView>
 
             <FadeInView delay={400} style={styles.formGroup}>
-              <Typography variant="captionMono" style={styles.label}>EMAIL</Typography>
+              <Typography variant="bodySmStrong" style={styles.label}>Email</Typography>
               <Input placeholder="john@example.com" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
             </FadeInView>
 
             <FadeInView delay={500} style={styles.formGroup}>
-              <Typography variant="captionMono" style={styles.label}>PASSWORD</Typography>
+              <Typography variant="bodySmStrong" style={styles.label}>Password</Typography>
               <Input placeholder="Password" value={password} onChangeText={setPassword} secureTextEntry />
             </FadeInView>
 
             <FadeInView delay={600} style={styles.formGroup}>
-              <Typography variant="captionMono" style={styles.label}>PHONE NUMBER</Typography>
-              <Input placeholder="+1 555 555 5555" value={phoneNo} onChangeText={setPhoneNo} keyboardType="phone-pad" />
+              <Typography variant="bodySmStrong" style={styles.label}>Phone number</Typography>
+              <Input placeholder="+91 98765 43210" value={phoneNo} onChangeText={setPhoneNo} keyboardType="phone-pad" />
             </FadeInView>
 
             <FadeInView delay={700} style={styles.actions}>
               <Button
-                title={loading ? 'Signing up...' : 'Sign Up'}
+                title={loading ? 'Creating account...' : 'Create account'}
                 onPress={handleSignUpSubmit}
                 disabled={loading}
               />

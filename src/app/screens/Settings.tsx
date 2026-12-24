@@ -87,16 +87,13 @@ const Settings = ({ navigation }: any) => {
           setBillReminders(notifs.billReminders || false);
         }
 
-        // Fetch user profile from backend
-        const profileRes = await apiClient('/auth/v1/profile', {
-          baseUrl: AUTH_API_BASE_URL,
-          method: 'GET'
-        });
-        if (profileRes.ok) {
-          const profile = await profileRes.json();
-          setName(`${profile.firstName || ''} ${profile.lastName || ''}`.trim());
-          setEmail(profile.email || '');
-          setPhone(profile.phoneNumber ? String(profile.phoneNumber) : '');
+        // Fetch user profile from AsyncStorage
+        const profileVal = await AsyncStorage.getItem(`@profile_${userId}`);
+        if (profileVal) {
+          const profile = JSON.parse(profileVal);
+          setName(profile.name || profile.firstName || userId || 'User');
+          setEmail(profile.email || `${userId || 'user'}@example.com`);
+          setPhone(profile.phone || '');
         } else {
           setName(userId || 'User');
           setEmail(`${userId || 'user'}@example.com`);
@@ -136,28 +133,15 @@ const Settings = ({ navigation }: any) => {
   const handleSaveProfile = async () => {
     setIsSavingProfile(true);
     try {
-      const parts = name.trim().split(' ');
-      const firstName = parts[0] || '';
-      const lastName = parts.length > 1 ? parts.slice(1).join(' ') : '';
-      
-      const payload = {
-        firstName,
-        lastName,
-        email,
-        phone_number: phone ? parseInt(phone) : null
+      // Save profile to AsyncStorage
+      const profileData = {
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim()
       };
       
-      const response = await apiClient('/auth/v1/profile', {
-        baseUrl: AUTH_API_BASE_URL,
-        method: 'PUT',
-        body: JSON.stringify(payload)
-      });
-
-      if (response.ok) {
-        ToastAndroid.show('Profile updated in cloud.', ToastAndroid.SHORT);
-      } else {
-        ToastAndroid.show('Failed to update profile.', ToastAndroid.SHORT);
-      }
+      await AsyncStorage.setItem(`@profile_${userId}`, JSON.stringify(profileData));
+      ToastAndroid.show('Profile updated successfully.', ToastAndroid.SHORT);
     } catch (e) {
       console.warn('Failed to save profile', e);
       ToastAndroid.show('Network error updating profile.', ToastAndroid.SHORT);

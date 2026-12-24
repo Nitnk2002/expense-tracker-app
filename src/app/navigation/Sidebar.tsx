@@ -1,7 +1,9 @@
-import React, { useContext } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import { View, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthContext } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { apiClient, AUTH_API_BASE_URL } from '../api/apiClient';
 import { Typography } from '../components/Typography';
 import { spacing } from '../theme/tokens';
 import { PieChart, RefreshCw, LogOut, X } from 'lucide-react-native';
@@ -11,7 +13,31 @@ const { width, height } = Dimensions.get('window');
 
 export const Sidebar = ({ navigation }: any) => {
   const { colors } = useTheme();
-  const { userProfile, userEmail, logout } = useContext(AuthContext);
+  const { userId, logout } = useContext(AuthContext);
+
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+
+  useEffect(() => {
+    const loadProfile = async () => {
+      if (!userId) return;
+      try {
+        const profileVal = await AsyncStorage.getItem(`@profile_${userId}`);
+        if (profileVal) {
+          const profile = JSON.parse(profileVal);
+          setName(profile.name || profile.firstName || userId);
+          setEmail(profile.email || `${userId}@example.com`);
+        } else {
+          setName(userId);
+          setEmail(`${userId}@example.com`);
+        }
+      } catch (e) {
+        setName(userId);
+        setEmail(`${userId}@example.com`);
+      }
+    };
+    loadProfile();
+  }, [userId]);
 
   const navTo = (screenName: string) => {
     navigation.goBack(); // Close sidebar
@@ -41,15 +67,15 @@ export const Sidebar = ({ navigation }: any) => {
           <View style={styles.profileRow}>
             <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
               <Typography variant="displaySm" style={{ color: colors.onPrimary }}>
-                {userProfile?.firstName ? userProfile.firstName.charAt(0).toUpperCase() : 'U'}
+                {name ? name.charAt(0).toUpperCase() : 'U'}
               </Typography>
             </View>
             <View style={styles.profileText}>
               <Typography variant="bodyLgStrong">
-                {userProfile?.firstName ? `${userProfile.firstName} ${userProfile.lastName || ''}` : 'User Account'}
+                {name || 'User Account'}
               </Typography>
               <Typography variant="caption" style={{ color: colors.mute }}>
-                {userEmail || 'No email provided'}
+                {email || 'No email provided'}
               </Typography>
             </View>
           </View>

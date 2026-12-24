@@ -11,19 +11,40 @@ import { AuthContext } from '../context/AuthContext';
 import { ExpenseContext } from '../context/ExpenseContext';
 import { Logo } from '../components/Logo';
 import { useAutoScan } from '../hooks/useAutoScan';
-import { Menu } from 'lucide-react-native';
+import {
+  Menu,
+  Utensils,
+  Car,
+  ShoppingBag,
+  Zap,
+  Film,
+  HeartPulse,
+  Wallet,
+  Package,
+} from 'lucide-react-native';
 import { Dialog } from '../components/Dialog';
 import dayjs from 'dayjs';
 
-const CATEGORY_EMOJIS: Record<string, string> = {
-  Food: '🍔',
-  Transport: '🚗',
-  Shopping: '🛒',
-  Bills: '💸',
-  Entertainment: '🎬',
-  Health: '🏥',
-  Salary: '💰',
-  General: '📦',
+const renderCategoryIcon = (category: string, color: string) => {
+  const size = 18;
+  switch (category) {
+    case 'Food':
+      return <Utensils size={size} color={color} />;
+    case 'Transport':
+      return <Car size={size} color={color} />;
+    case 'Shopping':
+      return <ShoppingBag size={size} color={color} />;
+    case 'Bills':
+      return <Zap size={size} color={color} />;
+    case 'Entertainment':
+      return <Film size={size} color={color} />;
+    case 'Health':
+      return <HeartPulse size={size} color={color} />;
+    case 'Salary':
+      return <Wallet size={size} color={color} />;
+    default:
+      return <Package size={size} color={color} />;
+  }
 };
 
 const getRelativeTime = (dateStr?: string) => {
@@ -68,7 +89,7 @@ const Home = ({ navigation }: any) => {
     const incomeList = userExpenses.filter(e => e.amount > 0);
     
     if (expensesList.length === 0) {
-      return "✨ No expenses recorded yet. Scan your SMS alerts or add transactions manually to get personalized budget insights!";
+      return "No expenses recorded yet. Scan your SMS alerts or add a transaction to see spending insights.";
     }
 
     const totalExp = expensesList.reduce((sum, e) => sum + Math.abs(e.amount), 0);
@@ -91,15 +112,15 @@ const Home = ({ navigation }: any) => {
     const topCategoryPercent = totalExp > 0 ? Math.round((maxCatAmount / totalExp) * 100) : 0;
 
     if (totalExp > totalInc && totalInc > 0) {
-      return `⚠️ Your total spending (₹${totalExp.toFixed(0)}) exceeds your income (₹${totalInc.toFixed(0)}) this period. We recommend reducing your ${topCategory} budget, which accounts for ${topCategoryPercent}% of your spending.`;
+      return `Spending (₹${totalExp.toFixed(0)}) exceeds income (₹${totalInc.toFixed(0)}) this period. ${topCategory} accounts for ${topCategoryPercent}% of total spend.`;
     }
 
     if (topCategoryPercent > 40) {
-      return `📊 High category concentration: You've spent ${topCategoryPercent}% of your budget (₹${maxCatAmount.toFixed(0)}) on "${topCategory}" this period. Try setting a weekly spending cap on this category.`;
+      return `${topCategory} accounts for ${topCategoryPercent}% of your spend (₹${maxCatAmount.toFixed(0)}) this period. Consider setting a monthly budget for ${topCategory}.`;
     }
 
     const largestSingle = expensesList.reduce((max, e) => Math.abs(e.amount) > Math.abs(max.amount) ? e : max, expensesList[0]);
-    return `💡 Your largest single transaction was ₹${Math.abs(largestSingle.amount).toFixed(0)} at ${largestSingle.merchant}. Your overall saving rate is looking solid this period!`;
+    return `Largest single transaction: ₹${Math.abs(largestSingle.amount).toFixed(0)} at ${largestSingle.merchant}.`;
   }, [userExpenses]);
 
   const getGreeting = () => {
@@ -215,8 +236,12 @@ const Home = ({ navigation }: any) => {
       backgroundColor: colors.ink,
     },
     heroBand: {
-      backgroundColor: colors.canvas,
-      borderBottomColor: colors.hairline,
+      padding: spacing.xl,
+      margin: spacing.lg,
+      borderRadius: rounded.lg,
+      backgroundColor: colors.ink,
+      borderWidth: 1,
+      borderColor: colors.hairline,
     },
     summaryDivider: {
       backgroundColor: colors.hairline,
@@ -262,21 +287,23 @@ const Home = ({ navigation }: any) => {
           </TouchableOpacity>
         </FadeInView>
 
-        {/* Hero Band / Overview */}
-        <FadeInView delay={100} style={[styles.heroBand, dynamicStyles.heroBand]}>
-          <View style={styles.summaryContainer}>
-            <View style={styles.summaryBox}>
-              <Typography variant="captionMono" style={[styles.heroEyebrow, { color: colors.mute }]}>TOTAL INCOME</Typography>
-              <Typography variant="displayMd" style={{ color: colors.success }}>
-                ₹{totalIncome.toFixed(2)}
-              </Typography>
-            </View>
-            <View style={[styles.summaryDivider, dynamicStyles.summaryDivider]} />
-            <View style={styles.summaryBox}>
-              <Typography variant="captionMono" style={[styles.heroEyebrow, { color: colors.mute }]}>TOTAL SPENT</Typography>
-              <Typography variant="displayMd" style={{ color: colors.text }}>
-                ₹{totalExpenses.toFixed(2)}
-              </Typography>
+        {/* Summary Band */}
+        <FadeInView delay={100}>
+          <View style={[styles.heroBand, dynamicStyles.heroBand]}>
+            <View style={styles.summaryContainer}>
+              <View style={styles.summaryBox}>
+                <Typography variant="caption" style={[styles.heroEyebrow, { color: colors.canvasSoft2, opacity: 0.75 }]}>Income</Typography>
+                <Typography variant="displayMd" style={{ color: colors.canvas, fontVariant: ['tabular-nums'] }}>
+                  ₹{totalIncome.toFixed(0)}
+                </Typography>
+              </View>
+              <View style={[styles.summaryDivider, { backgroundColor: 'rgba(255,255,255,0.16)' }]} />
+              <View style={styles.summaryBox}>
+                <Typography variant="caption" style={[styles.heroEyebrow, { color: colors.canvasSoft2, opacity: 0.75 }]}>Spent</Typography>
+                <Typography variant="displayMd" style={{ color: colors.canvas, fontVariant: ['tabular-nums'] }}>
+                  ₹{totalExpenses.toFixed(0)}
+                </Typography>
+              </View>
             </View>
           </View>
         </FadeInView>
@@ -284,7 +311,7 @@ const Home = ({ navigation }: any) => {
         <View style={styles.container}>
           {/* Expense Graph Section */}
           <FadeInView delay={200} style={styles.section}>
-            <Typography variant="captionMono" style={[styles.sectionTitle, { color: colors.mute }]}>EXPENSE OVERVIEW</Typography>
+            <Typography variant="bodySmStrong" style={[styles.sectionTitle, { color: colors.body }]}>Spending by category</Typography>
             <Card variant="marketing" style={styles.graphCard}>
               <View style={styles.graphContainer}>
                 {categoryDataForChart.length > 0 ? (
@@ -329,7 +356,7 @@ const Home = ({ navigation }: any) => {
 
           {/* Recent Expenses List */}
           <FadeInView delay={300} style={styles.section}>
-            <Typography variant="captionMono" style={[styles.sectionTitle, { color: colors.mute }]}>RECENT TRANSACTIONS</Typography>
+            <Typography variant="bodySmStrong" style={[styles.sectionTitle, { color: colors.body }]}>Recent transactions</Typography>
             
             {/* Category horizontal selector */}
             <View style={styles.categoriesWrapper}>
@@ -363,32 +390,32 @@ const Home = ({ navigation }: any) => {
                 filteredRecentExpenses.slice(0, 8).map((expense, index) => {
                   const isIncome = expense.amount > 0;
                   const absAmount = Math.abs(expense.amount);
-                  const amountColor = isIncome ? colors.success : colors.error;
+                  const amountColor = isIncome ? colors.success : colors.ink;
                   const prefix = isIncome ? '+' : '-';
-                  const emoji = CATEGORY_EMOJIS[expense.category] || '📦';
                   const relativeTime = getRelativeTime(expense.created_at || expense.createdAt);
 
                   return (
-                    <TouchableOpacity 
-                      key={expense.id} 
-                      style={[styles.expenseItem, index !== Math.min(filteredRecentExpenses.length, 8) - 1 && styles.borderBottom, index !== Math.min(filteredRecentExpenses.length, 8) - 1 && dynamicStyles.borderBottom]}
-                      onPress={() => (navigation as any).navigate('TransactionDetail', { transaction: expense })}
-                    >
-                      <View style={styles.leftCol}>
-                        <View style={[styles.emojiWrapper, { backgroundColor: colors.canvasSoft2 }]}>
-                          <Typography style={{ fontSize: 18 }}>{emoji}</Typography>
+                    <FadeInView key={expense.id} delay={300 + (index * 100)}>
+                      <TouchableOpacity 
+                        style={[styles.expenseItem, index !== Math.min(filteredRecentExpenses.length, 8) - 1 && styles.borderBottom, index !== Math.min(filteredRecentExpenses.length, 8) - 1 && dynamicStyles.borderBottom]}
+                        onPress={() => (navigation as any).navigate('TransactionDetail', { transaction: expense })}
+                      >
+                        <View style={styles.leftCol}>
+                          <View style={[styles.emojiWrapper, { backgroundColor: colors.canvasSoft2 }]}>
+                            {renderCategoryIcon(expense.category, colors.ink)}
+                          </View>
+                          <View>
+                            <Typography variant="bodyMdStrong">{expense.merchant}</Typography>
+                            <Typography variant="caption" style={{ color: colors.mute }}>
+                              {expense.category} • {relativeTime}
+                            </Typography>
+                          </View>
                         </View>
-                        <View>
-                          <Typography variant="bodyMdStrong">{expense.merchant}</Typography>
-                          <Typography variant="caption" style={{ color: colors.mute }}>
-                            {expense.category} • {relativeTime}
-                          </Typography>
-                        </View>
-                      </View>
-                      <Typography variant="bodyMdStrong" style={{ color: amountColor }}>
-                        {prefix}₹{absAmount.toFixed(2)}
-                      </Typography>
-                    </TouchableOpacity>
+                        <Typography variant="bodyMdStrong" style={{ color: amountColor, fontVariant: ['tabular-nums'] }}>
+                          {prefix}₹{absAmount.toFixed(2)}
+                        </Typography>
+                      </TouchableOpacity>
+                    </FadeInView>
                   );
                 })
               ) : (
@@ -463,10 +490,7 @@ const styles = StyleSheet.create({
     padding: spacing.xs,
   },
   heroBand: {
-    paddingVertical: spacing['3xl'],
-    paddingHorizontal: spacing.lg,
-    alignItems: 'center',
-    borderBottomWidth: 1,
+    // Styles moved to dynamicStyles for coloring
   },
   summaryContainer: {
     flexDirection: 'row',

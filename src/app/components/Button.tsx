@@ -19,8 +19,8 @@ export const Button = ({ title, onPress, variant = 'primary', style, disabled }:
       case 'secondary':
         return {
           backgroundColor: colors.canvas,
-          borderRadius: rounded.pill,
-          paddingHorizontal: spacing.sm,
+          borderRadius: rounded.md,
+          paddingHorizontal: spacing.md,
           paddingVertical: spacing.sm,
           borderWidth: 1,
           borderColor: colors.hairlineStrong,
@@ -28,15 +28,15 @@ export const Button = ({ title, onPress, variant = 'primary', style, disabled }:
       case 'primary-sm':
         return {
           backgroundColor: colors.primary,
-          borderRadius: rounded.pill,
-          paddingHorizontal: spacing.xs,
+          borderRadius: rounded.md,
+          paddingHorizontal: spacing.sm,
           paddingVertical: spacing.xs,
         };
       case 'secondary-sm':
         return {
           backgroundColor: colors.canvas,
-          borderRadius: rounded.pill,
-          paddingHorizontal: spacing.xs,
+          borderRadius: rounded.md,
+          paddingHorizontal: spacing.sm,
           paddingVertical: spacing.xs,
           borderWidth: 1,
           borderColor: colors.hairlineStrong,
@@ -45,8 +45,8 @@ export const Button = ({ title, onPress, variant = 'primary', style, disabled }:
       default:
         return {
           backgroundColor: colors.primary,
-          borderRadius: rounded.pill,
-          paddingHorizontal: spacing.sm,
+          borderRadius: rounded.md,
+          paddingHorizontal: spacing.md,
           paddingVertical: spacing.sm,
         };
     }
