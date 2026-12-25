@@ -436,16 +436,22 @@ export const useAutoScan = () => {
             return;
           }
 
-          // Process oldest-first
+          // Process oldest-first in concurrent batches of 3 for faster scanning
           const sorted = [...bankMessages].sort((a, b) => a.date - b.date);
+          const BATCH_SIZE = 3;
 
-          for (let i = 0; i < sorted.length; i++) {
-            setScanProgress(`Processing ${i + 1} of ${sorted.length}...`);
-            const success = await sendToAI(sorted[i].body, sorted[i].date);
-            if (success) {
-              processedCount++;
-              processedSet.add(sorted[i]._id?.toString());
-            }
+          for (let i = 0; i < sorted.length; i += BATCH_SIZE) {
+            const batch = sorted.slice(i, i + BATCH_SIZE);
+            setScanProgress(`Processing ${Math.min(i + BATCH_SIZE, sorted.length)} of ${sorted.length}...`);
+            const results = await Promise.all(
+              batch.map(msg => sendToAI(msg.body, msg.date)),
+            );
+            results.forEach((success, idx) => {
+              if (success) {
+                processedCount++;
+                processedSet.add(batch[idx]._id?.toString());
+              }
+            });
           }
 
           // --- Persist state ---

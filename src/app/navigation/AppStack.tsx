@@ -15,7 +15,7 @@ import Chatbot from '../screens/Chatbot';
 import { Sidebar } from './Sidebar';
 import { typography } from '../theme/tokens';
 import { useTheme } from '../context/ThemeContext';
-import { Home as HomeIcon, PlusCircle, PieChart, Settings as SettingsIcon, History as HistoryIcon } from 'lucide-react-native';
+import { Home as HomeIcon, Plus, PieChart, Settings as SettingsIcon, History as HistoryIcon } from 'lucide-react-native';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -77,41 +77,75 @@ const TabNavigator = () => {
         tabBarStyle: {
           backgroundColor: colors.canvas,
           borderTopColor: colors.hairline,
-          height: 64,
-          paddingBottom: 8,
+          borderTopWidth: 1,
+          height: 68,
+          paddingBottom: 10,
           paddingTop: 8,
         },
         tabBarLabelStyle: {
-          ...typography.captionMono,
-          fontSize: 10,
-          marginTop: 4,
+          fontSize: 11,
+          fontWeight: '600',
+          marginTop: 2,
         },
       }}
     >
-      <Tab.Screen 
-        name="Dashboard" 
-        component={Home} 
-        options={{ tabBarIcon: ({ focused }) => <TabIcon Icon={HomeIcon} focused={focused} colors={colors} /> }} 
+      <Tab.Screen
+        name="Dashboard"
+        component={Home}
+        options={{
+          tabBarLabel: 'Home',
+          tabBarIcon: ({ focused }) => <TabIcon Icon={HomeIcon} focused={focused} colors={colors} />,
+        }}
       />
-      <Tab.Screen 
-        name="Transactions" 
-        component={Transactions} 
-        options={{ tabBarIcon: ({ focused }) => <TabIcon Icon={HistoryIcon} focused={focused} colors={colors} /> }} 
+      <Tab.Screen
+        name="Reports"
+        component={Reports}
+        options={{
+          tabBarLabel: 'Insights',
+          tabBarIcon: ({ focused }) => <TabIcon Icon={PieChart} focused={focused} colors={colors} />,
+        }}
       />
-      <Tab.Screen 
-        name="Add" 
-        component={AddExpense} 
-        options={{ tabBarIcon: ({ focused }) => <TabIcon Icon={PlusCircle} focused={focused} colors={colors} /> }} 
+      <Tab.Screen
+        name="Add"
+        component={AddExpense}
+        options={{
+          tabBarLabel: '',
+          tabBarIcon: () => (
+            <View
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 24,
+                backgroundColor: colors.ink,
+                justifyContent: 'center',
+                alignItems: 'center',
+                marginBottom: 12,
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.18,
+                shadowRadius: 8,
+                elevation: 6,
+              }}>
+              <Plus color={colors.canvas} size={22} />
+            </View>
+          ),
+        }}
       />
-      <Tab.Screen 
-        name="Reports" 
-        component={Reports} 
-        options={{ tabBarIcon: ({ focused }) => <TabIcon Icon={PieChart} focused={focused} colors={colors} /> }} 
+      <Tab.Screen
+        name="Transactions"
+        component={Transactions}
+        options={{
+          tabBarLabel: 'Accounts',
+          tabBarIcon: ({ focused }) => <TabIcon Icon={HistoryIcon} focused={focused} colors={colors} />,
+        }}
       />
-      <Tab.Screen 
-        name="Settings" 
-        component={Settings} 
-        options={{ tabBarIcon: ({ focused }) => <TabIcon Icon={SettingsIcon} focused={focused} colors={colors} /> }} 
+      <Tab.Screen
+        name="Settings"
+        component={Settings}
+        options={{
+          tabBarLabel: 'Settings',
+          tabBarIcon: ({ focused }) => <TabIcon Icon={SettingsIcon} focused={focused} colors={colors} />,
+        }}
       />
     </Tab.Navigator>
   );

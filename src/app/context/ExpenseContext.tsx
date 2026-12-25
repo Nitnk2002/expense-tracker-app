@@ -167,8 +167,8 @@ export const ExpenseProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [userId, refreshExpenses]);
 
-  // 4. Optimistic UI update
-  const addExpenseLocally = (newExp: Partial<Expense>) => {
+  // 4. Optimistic UI update (functional update avoids stale closures during batch scans)
+  const addExpenseLocally = useCallback((newExp: Partial<Expense>) => {
     const defaultExp: Expense = {
       id: newExp.id || Date.now().toString(),
       category: newExp.category || 'General',
@@ -177,47 +177,50 @@ export const ExpenseProvider = ({ children }: { children: ReactNode }) => {
       currency: newExp.currency || 'INR',
       created_at: newExp.created_at || new Date().toISOString(),
     };
-    
-    // Add to top of list
-    const updated = [defaultExp, ...expenses];
-    setExpenses(updated);
-    
-    // Update local cache
-    if (userId) {
-      AsyncStorage.setItem(`@expenses_${userId}`, JSON.stringify(updated)).catch(console.error);
-    }
-  };
 
-  const updateExpenseLocally = (updatedExp: Expense) => {
-    const updated = expenses.map(exp => exp.id === updatedExp.id ? updatedExp : exp);
-    setExpenses(updated);
-    if (userId) {
-      AsyncStorage.setItem(`@expenses_${userId}`, JSON.stringify(updated)).catch(console.error);
-    }
-  };
-
-  const removeExpenseLocally = async (id: string) => {
-    const expToDelete = expenses.find(exp => exp.id === id);
-    if (expToDelete && userId) {
-      // Backend is broken and doesn't support deleting by ID properly.
-      // So we use a composite key tombstone to soft-delete it locally.
-      const compositeKey = `${expToDelete.merchant}_${expToDelete.amount}`;
-      try {
-        const tombStones = await AsyncStorage.getItem(`@deleted_expenses_${userId}`);
-        const deletedSet = new Set(tombStones ? JSON.parse(tombStones) : []);
-        deletedSet.add(compositeKey);
-        await AsyncStorage.setItem(`@deleted_expenses_${userId}`, JSON.stringify(Array.from(deletedSet)));
-      } catch (err) {
-        console.warn('Failed to save tombstone', err);
+    setExpenses(prev => {
+      if (prev.some(item => item.id === defaultExp.id)) {
+        return prev;
       }
-    }
+      const updated = [defaultExp, ...prev];
+      if (userId) {
+        AsyncStorage.setItem(`@expenses_${userId}`, JSON.stringify(updated)).catch(console.error);
+      }
+      return updated;
+    });
+  }, [userId]);
 
-    const updated = expenses.filter(exp => exp.id !== id);
-    setExpenses(updated);
-    if (userId) {
-      AsyncStorage.setItem(`@expenses_${userId}`, JSON.stringify(updated)).catch(console.error);
-    }
-  };
+  const updateExpenseLocally = useCallback((updatedExp: Expense) => {
+    setExpenses(prev => {
+      const updated = prev.map(exp => exp.id === updatedExp.id ? updatedExp : exp);
+      if (userId) {
+        AsyncStorage.setItem(`@expenses_${userId}`, JSON.stringify(updated)).catch(console.error);
+      }
+      return updated;
+    });
+  }, [userId]);
+
+  const removeExpenseLocally = useCallback(async (id: string) => {
+    setExpenses(prev => {
+      const expToDelete = prev.find(exp => exp.id === id);
+      if (expToDelete && userId) {
+        const compositeKey = `${expToDelete.merchant}_${expToDelete.amount}`;
+        AsyncStorage.getItem(`@deleted_expenses_${userId}`)
+          .then(tombStones => {
+            const deletedSet = new Set(tombStones ? JSON.parse(tombStones) : []);
+            deletedSet.add(compositeKey);
+            return AsyncStorage.setItem(`@deleted_expenses_${userId}`, JSON.stringify(Array.from(deletedSet)));
+          })
+          .catch(err => console.warn('Failed to save tombstone', err));
+      }
+
+      const updated = prev.filter(exp => exp.id !== id);
+      if (userId) {
+        AsyncStorage.setItem(`@expenses_${userId}`, JSON.stringify(updated)).catch(console.error);
+      }
+      return updated;
+    });
+  }, [userId]);
 
   return (
     <ExpenseContext.Provider value={{ expenses, loading, refreshExpenses, addExpenseLocally, updateExpenseLocally, removeExpenseLocally }}>

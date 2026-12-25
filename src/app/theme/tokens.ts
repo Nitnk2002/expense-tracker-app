@@ -1,45 +1,67 @@
 export const lightColors = {
-  primary: '#059669', // Rich Emerald Green for money/fintech feel
+  primary: '#059669', // Tallyo Emerald 600
+  primaryDeep: '#047857', // Emerald 700
+  teal: '#0F766E', // Teal 700 (Hero gradient end)
+  emeraldSoft: '#ECFDF5', // Emerald 50
+  emeraldLight: '#D1FAE5', // Emerald 100
+  violet: '#7C3AED', // Violet 600 (AI Intelligence accent)
+  violetDeep: '#6D28D9', // Violet 700
+  violetSoft: '#F5F3FF', // Violet 50
+  amber: '#F59E0B', // Amber 500
+  amberSoft: '#FFFBEB', // Amber 50
+  sky: '#0EA5E9', // Sky 500
+  skySoft: '#F0F9FF', // Sky 50
   onPrimary: '#ffffff',
-  ink: '#111827', // Crisp high-contrast ink
-  body: '#4b5563',
-  mute: '#6b7280',
-  hairline: '#e5e7eb',
-  hairlineStrong: '#d1d5db',
+  ink: '#0F172A', // Slate 900
+  body: '#475569', // Slate 600
+  mute: '#64748B', // Slate 500
+  hairline: '#E2E8F0', // Slate 200
+  hairlineStrong: '#CBD5E1', // Slate 300
   canvas: '#ffffff',
-  canvasSoft: '#f9fafb',
-  canvasSoft2: '#f3f4f6',
-  link: '#0284c7',
-  linkDeep: '#0369a1',
+  canvasSoft: '#F8FAFC', // Slate 50 (#app background)
+  canvasSoft2: '#F1F5F9', // Slate 100
+  link: '#059669',
+  linkDeep: '#047857',
   success: '#059669',
-  error: '#dc2626',
-  errorSoft: '#fee2e2',
-  errorDeep: '#b91c1c',
-  warning: '#d97706',
-  text: '#111827',
-  border: '#e5e7eb',
+  error: '#E11D48', // Rose 600
+  errorSoft: '#FFF1F2', // Rose 50
+  errorDeep: '#BE123C', // Rose 700
+  warning: '#F59E0B',
+  text: '#0F172A',
+  border: '#E2E8F0',
 };
 
 export const darkColors = {
-  primary: '#10b981',
+  primary: '#10B981',
+  primaryDeep: '#059669',
+  teal: '#0F766E',
+  emeraldSoft: '#064E3B',
+  emeraldLight: '#065F46',
+  violet: '#8B5CF6',
+  violetDeep: '#7C3AED',
+  violetSoft: '#2E1065',
+  amber: '#FBBF24',
+  amberSoft: '#451A03',
+  sky: '#38BDF8',
+  skySoft: '#0C4A6E',
   onPrimary: '#ffffff',
-  ink: '#f9fafb',
-  body: '#d1d5db',
-  mute: '#9ca3af',
-  hairline: '#27272a',
-  hairlineStrong: '#3f3f46',
-  canvas: '#111315',
-  canvasSoft: '#181a1f',
-  canvasSoft2: '#22252b',
-  link: '#38bdf8',
-  linkDeep: '#7dd3fc',
-  success: '#34d399',
-  error: '#f87171',
-  errorSoft: '#7f1d1d',
-  errorDeep: '#ef4444',
-  warning: '#fbbf24',
-  text: '#f9fafb',
-  border: '#27272a',
+  ink: '#F8FAFC',
+  body: '#CBD5E1',
+  mute: '#94A3B8',
+  hairline: '#334155',
+  hairlineStrong: '#475569',
+  canvas: '#0F172A',
+  canvasSoft: '#1E293B',
+  canvasSoft2: '#334155',
+  link: '#34D399',
+  linkDeep: '#10B981',
+  success: '#34D399',
+  error: '#FB7185',
+  errorSoft: '#4C0519',
+  errorDeep: '#F43F5E',
+  warning: '#FBBF24',
+  text: '#F8FAFC',
+  border: '#334155',
 };
 
 export type ThemeColors = typeof lightColors;

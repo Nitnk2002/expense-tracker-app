@@ -1,18 +1,17 @@
 import React, { useContext, useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { View, StyleSheet, ScrollView, SafeAreaView, ActivityIndicator, TouchableOpacity, Animated } from 'react-native';
+import { View, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Card } from '../components/Card';
-import { FadeInView } from '../components/FadeInView';
 import { Typography } from '../components/Typography';
 import { spacing, rounded } from '../theme/tokens';
 import { useTheme } from '../context/ThemeContext';
 import { AuthContext } from '../context/AuthContext';
 import { ExpenseContext } from '../context/ExpenseContext';
-import { Logo } from '../components/Logo';
 import { useAutoScan } from '../hooks/useAutoScan';
 import {
   Menu,
+  MessageSquareText,
+  Sparkles,
   Utensils,
   Car,
   ShoppingBag,
@@ -24,6 +23,17 @@ import {
 } from 'lucide-react-native';
 import { Dialog } from '../components/Dialog';
 import dayjs from 'dayjs';
+
+const CATEGORY_COLORS: Record<string, string> = {
+  Shopping: '#8B5CF6',
+  Bills: '#F43F5E',
+  Food: '#F59E0B',
+  Transport: '#0EA5E9',
+  Entertainment: '#EC4899',
+  Health: '#10B981',
+  Salary: '#059669',
+  General: '#64748B',
+};
 
 const renderCategoryIcon = (category: string, color: string) => {
   const size = 18;
@@ -48,7 +58,7 @@ const renderCategoryIcon = (category: string, color: string) => {
 };
 
 const getRelativeTime = (dateStr?: string) => {
-  if (!dateStr) return 'some time ago';
+  if (!dateStr) return 'Recently';
   const now = new Date();
   const created = new Date(dateStr);
   const diffMs = now.getTime() - created.getTime();
@@ -64,10 +74,10 @@ const getRelativeTime = (dateStr?: string) => {
 };
 
 const Home = ({ navigation }: any) => {
-  const { colors, isDarkMode } = useTheme();
+  const { colors } = useTheme();
   const { userId, logout } = useContext(AuthContext);
   const { expenses, loading } = useContext(ExpenseContext);
-  const { scanSms } = useAutoScan();
+  const { scanSms, isScanning, scanProgress } = useAutoScan();
   const hasAutoSynced = useRef(false);
   const [isLogoutDialogVisible, setIsLogoutDialogVisible] = useState(false);
   const [homeCategory, setHomeCategory] = useState('All');
@@ -79,49 +89,60 @@ const Home = ({ navigation }: any) => {
   const userExpenses = expenses;
 
   const filteredRecentExpenses = useMemo(() => {
-    return userExpenses.filter(e => {
-      return homeCategory === 'All' || e.category === homeCategory;
-    });
+    return userExpenses.filter(e => homeCategory === 'All' || e.category === homeCategory);
   }, [userExpenses, homeCategory]);
+
+  const totalIncome = useMemo(
+    () => userExpenses.filter(e => e.amount > 0).reduce((sum, e) => sum + e.amount, 0),
+    [userExpenses],
+  );
+
+  const totalExpenses = useMemo(
+    () => userExpenses.filter(e => e.amount < 0).reduce((sum, e) => sum + Math.abs(e.amount), 0),
+    [userExpenses],
+  );
+
+  const leftToSpend = Math.max(totalIncome - totalExpenses, 0);
+  const dayOfMonth = Math.max(new Date().getDate(), 1);
+  const dailyAverage = totalExpenses / dayOfMonth;
+  const usedPercent = totalIncome > 0 ? Math.min(Math.round((totalExpenses / totalIncome) * 100), 100) : 0;
+  const currentMonthName = dayjs().format('MMMM');
+
+  const categoryData = useMemo(() => {
+    const expensesList = userExpenses.filter(e => e.amount < 0);
+    const totals: Record<string, number> = {};
+    expensesList.forEach(e => {
+      totals[e.category] = (totals[e.category] || 0) + Math.abs(e.amount);
+    });
+    return Object.entries(totals)
+      .map(([category, amount]) => ({
+        category,
+        amount,
+        percent: totalExpenses > 0 ? Math.round((amount / totalExpenses) * 100) : 0,
+      }))
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, 4);
+  }, [userExpenses, totalExpenses]);
 
   const aiInsightText = useMemo(() => {
     const expensesList = userExpenses.filter(e => e.amount < 0);
-    const incomeList = userExpenses.filter(e => e.amount > 0);
-    
     if (expensesList.length === 0) {
-      return "No expenses recorded yet. Scan your SMS alerts or add a transaction to see spending insights.";
+      return 'No expenses recorded yet. Scan your SMS alerts or add a transaction to unlock AI insights.';
     }
-
-    const totalExp = expensesList.reduce((sum, e) => sum + Math.abs(e.amount), 0);
-    const totalInc = incomeList.reduce((sum, e) => sum + e.amount, 0);
-
-    const categoryTotals: Record<string, number> = {};
-    expensesList.forEach(e => {
-      categoryTotals[e.category] = (categoryTotals[e.category] || 0) + Math.abs(e.amount);
-    });
-
-    let topCategory = '';
-    let maxCatAmount = 0;
-    Object.entries(categoryTotals).forEach(([cat, amt]) => {
-      if (amt > maxCatAmount) {
-        maxCatAmount = amt;
-        topCategory = cat;
-      }
-    });
-
-    const topCategoryPercent = totalExp > 0 ? Math.round((maxCatAmount / totalExp) * 100) : 0;
-
-    if (totalExp > totalInc && totalInc > 0) {
-      return `Spending (₹${totalExp.toFixed(0)}) exceeds income (₹${totalInc.toFixed(0)}) this period. ${topCategory} accounts for ${topCategoryPercent}% of total spend.`;
+    if (totalExpenses > totalIncome && totalIncome > 0 && categoryData.length > 0) {
+      const top = categoryData[0];
+      return `Spending (₹${totalExpenses.toFixed(0)}) exceeds income (₹${totalIncome.toFixed(0)}). ${top.category} is ${top.percent}% of total spend.`;
     }
-
-    if (topCategoryPercent > 40) {
-      return `${topCategory} accounts for ${topCategoryPercent}% of your spend (₹${maxCatAmount.toFixed(0)}) this period. Consider setting a monthly budget for ${topCategory}.`;
+    if (categoryData.length > 0 && categoryData[0].percent > 40) {
+      const top = categoryData[0];
+      return `${top.category} accounts for ${top.percent}% of your spend (₹${top.amount.toFixed(0)}) this month.`;
     }
-
-    const largestSingle = expensesList.reduce((max, e) => Math.abs(e.amount) > Math.abs(max.amount) ? e : max, expensesList[0]);
-    return `Largest single transaction: ₹${Math.abs(largestSingle.amount).toFixed(0)} at ${largestSingle.merchant}.`;
-  }, [userExpenses]);
+    const largest = expensesList.reduce(
+      (max, e) => (Math.abs(e.amount) > Math.abs(max.amount) ? e : max),
+      expensesList[0],
+    );
+    return `Largest transaction: ₹${Math.abs(largest.amount).toFixed(0)} at ${largest.merchant}.`;
+  }, [userExpenses, totalExpenses, totalIncome, categoryData]);
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -130,31 +151,25 @@ const Home = ({ navigation }: any) => {
     return 'Good evening';
   };
 
-  // Check for auto-sync on mount
   useEffect(() => {
     const runAutoSync = async () => {
       if (!userId || hasAutoSynced.current) return;
-      
       try {
         const val = await AsyncStorage.getItem(`@auto_sync_${userId}`);
         if (val === 'true') {
           hasAutoSynced.current = true;
-          // Silent scan, 1 day lookback, not bulk
-          console.log('Running background SMS auto-sync...');
           await scanSms(1, false, true);
         }
       } catch (e) {
         console.warn('Failed to run auto-sync', e);
       }
     };
-    
     runAutoSync();
   }, [userId, scanSms]);
 
   const [userProfile, setUserProfile] = useState({
     name: userId || 'User',
-    email: `${userId || 'user'}@example.com`,
-    avatarInitial: userId ? userId.charAt(0).toUpperCase() : 'U',
+    avatarInitial: userId ? userId.slice(0, 2).toUpperCase() : 'U',
   });
 
   useFocusEffect(
@@ -165,280 +180,292 @@ const Home = ({ navigation }: any) => {
           const profileVal = await AsyncStorage.getItem(`@profile_${userId}`);
           if (profileVal) {
             const profile = JSON.parse(profileVal);
-            setUserProfile({
-              name: profile.name || userId || 'User',
-              email: profile.email || `${userId || 'user'}@example.com`,
-              avatarInitial: (profile.name || userId || 'U').charAt(0).toUpperCase(),
-            });
+            const displayName = profile.name || userId || 'User';
+            const parts = displayName.trim().split(/\s+/);
+            const initials =
+              parts.length >= 2
+                ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+                : displayName.slice(0, 2).toUpperCase();
+            setUserProfile({ name: displayName, avatarInitial: initials });
           }
         } catch (e) {
           console.warn('Failed to load profile in Home', e);
         }
       };
       loadProfile();
-    }, [userId])
+    }, [userId]),
   );
 
-  const categoryDataForChart = useMemo(() => {
-    const expensesList = userExpenses.filter(e => e.amount < 0);
-    const totals: Record<string, number> = {};
-    expensesList.forEach(e => {
-      totals[e.category] = (totals[e.category] || 0) + Math.abs(e.amount);
-    });
-    const array = Object.entries(totals).map(([category, amount]) => ({
-      category,
-      amount,
-    }));
-    return array.sort((a, b) => b.amount - a.amount).slice(0, 5);
-  }, [userExpenses]);
-
-  const maxCategoryAmount = useMemo(() => {
-    return Math.max(...categoryDataForChart.map(c => c.amount), 0);
-  }, [categoryDataForChart]);
-
-  const barAnims = useRef([
-    new Animated.Value(0),
-    new Animated.Value(0),
-    new Animated.Value(0),
-    new Animated.Value(0),
-    new Animated.Value(0),
-  ]).current;
-
-  useEffect(() => {
-    barAnims.forEach(anim => anim.setValue(0));
-    
-    const animations = categoryDataForChart.map((_, index) => {
-      return Animated.timing(barAnims[index], {
-        toValue: 1,
-        duration: 400,
-        delay: index * 60,
-        useNativeDriver: false,
-      });
-    });
-
-    Animated.parallel(animations).start();
-  }, [categoryDataForChart]);
-
-  const totalIncome = userExpenses.filter(e => e.amount > 0).reduce((sum, expense) => sum + expense.amount, 0);
-  const totalExpenses = userExpenses.filter(e => e.amount < 0).reduce((sum, expense) => sum + Math.abs(expense.amount), 0);
-  const maxAmount = Math.max(...userExpenses.filter(e => e.amount < 0).map(e => Math.abs(e.amount)), 0);
-
-  const dynamicStyles = {
-    screen: {
-      flex: 1,
-      backgroundColor: colors.canvasSoft,
-    },
-    navBar: {
-      backgroundColor: colors.canvas,
-      borderBottomColor: colors.hairline,
-    },
-    avatar: {
-      backgroundColor: colors.ink,
-    },
-    heroBand: {
-      padding: spacing.xl,
-      margin: spacing.lg,
-      borderRadius: rounded.lg,
-      backgroundColor: colors.ink,
-      borderWidth: 1,
-      borderColor: colors.hairline,
-    },
-    summaryDivider: {
-      backgroundColor: colors.hairline,
-    },
-    bar: {
-      backgroundColor: colors.ink,
-    },
-    borderBottom: {
-      borderBottomColor: colors.hairline,
-    },
-    filterPill: {
-      backgroundColor: colors.canvasSoft2,
-    },
-    filterPillActive: {
-      backgroundColor: colors.primary,
-    },
-    filterPillTextActive: {
-      color: colors.onPrimary,
-    },
-    aiInsightCard: {
-      backgroundColor: colors.canvas,
-      borderColor: colors.border,
-      borderWidth: 1,
-    },
-  };
-
   return (
-    <SafeAreaView style={dynamicStyles.screen}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Header / Nav Area */}
-        <FadeInView delay={0} style={[styles.navBar, dynamicStyles.navBar]}>
+    <SafeAreaView style={[styles.screen, { backgroundColor: colors.canvasSoft }]}>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Tallyo Header */}
+        <View style={styles.header}>
           <View style={styles.userInfo}>
-            <View style={[styles.avatar, dynamicStyles.avatar]}>
-              <Typography variant="bodyMdStrong" style={{ color: colors.canvas }}>{userProfile.avatarInitial}</Typography>
+            <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
+              <Typography variant="bodySmStrong" style={{ color: colors.onPrimary }}>
+                {userProfile.avatarInitial}
+              </Typography>
             </View>
             <View>
-              <Typography variant="caption" style={{ color: colors.mute }}>{getGreeting()},</Typography>
-              <Typography variant="bodyLgStrong">{userProfile.name}</Typography>
-            </View>
-          </View>
-          <TouchableOpacity onPress={() => navigation.navigate('Sidebar')} style={styles.logoutButton}>
-            <Menu color={colors.ink} size={24} />
-          </TouchableOpacity>
-        </FadeInView>
-
-        {/* Summary Band */}
-        <FadeInView delay={100}>
-          <View style={[styles.heroBand, dynamicStyles.heroBand]}>
-            <View style={styles.summaryContainer}>
-              <View style={styles.summaryBox}>
-                <Typography variant="caption" style={[styles.heroEyebrow, { color: colors.canvasSoft2, opacity: 0.75 }]}>Income</Typography>
-                <Typography variant="displayMd" style={{ color: colors.canvas, fontVariant: ['tabular-nums'] }}>
-                  ₹{totalIncome.toFixed(0)}
-                </Typography>
-              </View>
-              <View style={[styles.summaryDivider, { backgroundColor: 'rgba(255,255,255,0.16)' }]} />
-              <View style={styles.summaryBox}>
-                <Typography variant="caption" style={[styles.heroEyebrow, { color: colors.canvasSoft2, opacity: 0.75 }]}>Spent</Typography>
-                <Typography variant="displayMd" style={{ color: colors.canvas, fontVariant: ['tabular-nums'] }}>
-                  ₹{totalExpenses.toFixed(0)}
-                </Typography>
-              </View>
-            </View>
-          </View>
-        </FadeInView>
-
-        <View style={styles.container}>
-          {/* Expense Graph Section */}
-          <FadeInView delay={200} style={styles.section}>
-            <Typography variant="bodySmStrong" style={[styles.sectionTitle, { color: colors.body }]}>Spending by category</Typography>
-            <Card variant="marketing" style={styles.graphCard}>
-              <View style={styles.graphContainer}>
-                {categoryDataForChart.length > 0 ? (
-                  categoryDataForChart.map((item, index) => {
-                    const barHeight = maxCategoryAmount > 0 ? (item.amount / maxCategoryAmount) * 100 : 0;
-                    const animatedHeight = barAnims[index].interpolate({
-                      inputRange: [0, 1],
-                      outputRange: ['0%', `${barHeight}%`],
-                    });
-
-                    return (
-                      <View key={item.category} style={styles.barWrapper}>
-                        <View style={styles.barChart}>
-                          <Typography variant="captionMono" style={[styles.barLabel, { color: colors.mute }]}>₹{item.amount.toFixed(0)}</Typography>
-                          <Animated.View style={[styles.bar, dynamicStyles.bar, { height: animatedHeight }]} />
-                        </View>
-                        <Typography variant="caption" style={[styles.categoryLabel, { color: colors.body }]} numberOfLines={1}>{item.category}</Typography>
-                      </View>
-                    );
-                  })
-                ) : (
-                  <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-                    <Typography variant="bodyMd" style={{ color: colors.mute }}>
-                      {loading ? 'Loading...' : 'No expenses yet.'}
-                    </Typography>
-                  </View>
-                )}
-              </View>
-            </Card>
-
-            {/* AI Insights Card */}
-            <Card variant="soft" style={[styles.aiInsightCard, dynamicStyles.aiInsightCard]}>
-              <View style={styles.aiInsightHeader}>
-                <Logo showText={false} size={20} color={colors.primary} style={{ marginRight: spacing.xs, marginBottom: 0 }} />
-                <Typography variant="bodyMdStrong" style={{ color: colors.primary }}>Expense AI Insight</Typography>
-              </View>
-              <Typography variant="bodyMd" style={{ marginTop: spacing.xs, color: colors.text }}>
-                {aiInsightText}
+              <Typography variant="caption" style={{ color: colors.mute }}>
+                {getGreeting()}
               </Typography>
-            </Card>
-          </FadeInView>
+              <Typography variant="bodyMdStrong" style={{ color: colors.ink }}>
+                {userProfile.name}
+              </Typography>
+            </View>
+          </View>
 
-          {/* Recent Expenses List */}
-          <FadeInView delay={300} style={styles.section}>
-            <Typography variant="bodySmStrong" style={[styles.sectionTitle, { color: colors.body }]}>Recent transactions</Typography>
-            
-            {/* Category horizontal selector */}
-            <View style={styles.categoriesWrapper}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoriesScroll}>
-                {['All', 'Food', 'Transport', 'Shopping', 'Bills', 'Entertainment', 'Health', 'General', 'Salary'].map(cat => (
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Sidebar')}
+            style={[styles.iconCircle, { backgroundColor: colors.canvas, borderColor: colors.hairline }]}>
+            <Menu color={colors.ink} size={20} />
+            <View style={styles.unreadDot} />
+          </TouchableOpacity>
+        </View>
+
+        {/* Tallyo Hero Summary Card */}
+        <View style={[styles.heroCard, { backgroundColor: colors.primary }]}>
+          <View style={styles.heroTopRow}>
+            <Typography variant="bodySm" style={{ color: '#D1FAE5' }}>
+              Spent this month
+            </Typography>
+            <View style={styles.monthPill}>
+              <Typography variant="caption" style={{ color: '#FFFFFF', fontWeight: '600' }}>
+                {currentMonthName}
+              </Typography>
+            </View>
+          </View>
+
+          <Typography
+            variant="displayLg"
+            style={{ color: '#FFFFFF', fontWeight: '700', fontVariant: ['tabular-nums'], marginTop: 4 }}>
+            ₹{totalExpenses.toFixed(2)}
+          </Typography>
+
+          <View style={styles.progressSection}>
+            <View style={styles.progressLabels}>
+              <Typography variant="caption" style={{ color: '#D1FAE5' }}>
+                Income ₹{totalIncome.toFixed(0)}
+              </Typography>
+              <Typography variant="caption" style={{ color: '#FFFFFF', fontWeight: '600' }}>
+                {usedPercent}% used
+              </Typography>
+            </View>
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${usedPercent}%` }]} />
+            </View>
+          </View>
+
+          <View style={styles.heroStatsRow}>
+            <View style={[styles.heroStatItem, styles.heroStatBorder]}>
+              <Typography variant="bodySmStrong" style={{ color: '#FFFFFF', fontVariant: ['tabular-nums'] }}>
+                ₹{leftToSpend.toFixed(0)}
+              </Typography>
+              <Typography variant="caption" style={{ color: '#D1FAE5' }}>
+                Left to spend
+              </Typography>
+            </View>
+            <View style={[styles.heroStatItem, styles.heroStatBorder]}>
+              <Typography variant="bodySmStrong" style={{ color: '#FFFFFF', fontVariant: ['tabular-nums'] }}>
+                ₹{dailyAverage.toFixed(0)}
+              </Typography>
+              <Typography variant="caption" style={{ color: '#D1FAE5' }}>
+                Daily average
+              </Typography>
+            </View>
+            <View style={styles.heroStatItem}>
+              <Typography variant="bodySmStrong" style={{ color: '#FFFFFF', fontVariant: ['tabular-nums'] }}>
+                {userExpenses.length}
+              </Typography>
+              <Typography variant="caption" style={{ color: '#D1FAE5' }}>
+                Transactions
+              </Typography>
+            </View>
+          </View>
+        </View>
+
+        {/* SMS Auto-Detect Card */}
+        <View style={[styles.card, styles.smsCard, { backgroundColor: colors.canvas, borderColor: colors.hairline }]}>
+          <View style={styles.smsLeft}>
+            <View style={[styles.smsIconBox, { backgroundColor: colors.emeraldSoft }]}>
+              <MessageSquareText size={20} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Typography variant="bodySmStrong" style={{ color: colors.ink }}>
+                Auto-detect from SMS
+              </Typography>
+              <Typography variant="caption" style={{ color: colors.mute }}>
+                {isScanning ? scanProgress || 'Scanning inbox...' : 'Scan bank & UPI alerts'}
+              </Typography>
+            </View>
+          </View>
+          <TouchableOpacity
+            disabled={isScanning}
+            onPress={() => scanSms(7, false, false)}
+            style={[styles.scanButton, { backgroundColor: colors.primary, opacity: isScanning ? 0.6 : 1 }]}>
+            <Typography variant="caption" style={{ color: '#FFFFFF', fontWeight: '600' }}>
+              {isScanning ? 'Scanning' : 'Scan'}
+            </Typography>
+          </TouchableOpacity>
+        </View>
+
+        {/* Where it goes (Category Breakdown) */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Typography variant="bodyMdStrong" style={{ color: colors.ink }}>
+              Where it goes
+            </Typography>
+            <TouchableOpacity onPress={() => navigation.navigate('Reports')}>
+              <Typography variant="caption" style={{ color: colors.primaryDeep, fontWeight: '600' }}>
+                Details
+              </Typography>
+            </TouchableOpacity>
+          </View>
+
+          <View style={[styles.card, { backgroundColor: colors.canvas, borderColor: colors.hairline }]}>
+            {categoryData.length > 0 ? (
+              categoryData.map((item, idx) => {
+                const barColor = CATEGORY_COLORS[item.category] || colors.primary;
+                return (
+                  <View
+                    key={item.category}
+                    style={[styles.catBarRow, idx !== categoryData.length - 1 && { marginBottom: 14 }]}>
+                    <View style={styles.catBarLabels}>
+                      <Typography variant="bodySmStrong" style={{ color: colors.ink }}>
+                        {item.category}
+                      </Typography>
+                      <Typography variant="caption" style={{ color: colors.mute, fontVariant: ['tabular-nums'] }}>
+                        ₹{item.amount.toFixed(0)} · {item.percent}%
+                      </Typography>
+                    </View>
+                    <View style={[styles.catTrack, { backgroundColor: colors.canvasSoft2 }]}>
+                      <View style={[styles.catFill, { width: `${item.percent}%`, backgroundColor: barColor }]} />
+                    </View>
+                  </View>
+                );
+              })
+            ) : (
+              <Typography variant="bodySm" style={{ color: colors.mute, textAlign: 'center', paddingVertical: 12 }}>
+                {loading ? 'Loading spending breakdown...' : 'No categorized expenses yet.'}
+              </Typography>
+            )}
+          </View>
+        </View>
+
+        {/* Intelligence Banner */}
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => navigation.navigate('Chatbot')}
+          style={[styles.card, styles.aiBanner, { backgroundColor: colors.canvas, borderColor: colors.hairline }]}>
+          <View style={[styles.aiIconTile, { backgroundColor: colors.violetSoft }]}>
+            <Sparkles size={18} color={colors.violet} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <View style={styles.aiTitleRow}>
+              <Typography variant="bodySmStrong" style={{ color: colors.ink }}>
+                Tallyo Intelligence
+              </Typography>
+              <Typography variant="caption" style={{ color: colors.violet, fontWeight: '600' }}>
+                Ask AI →
+              </Typography>
+            </View>
+            <Typography variant="caption" style={{ color: colors.body, marginTop: 2 }}>
+              {aiInsightText}
+            </Typography>
+          </View>
+        </TouchableOpacity>
+
+        {/* Recent Transactions */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Typography variant="bodyMdStrong" style={{ color: colors.ink }}>
+              Recent
+            </Typography>
+            <TouchableOpacity onPress={() => navigation.navigate('Transactions')}>
+              <Typography variant="caption" style={{ color: colors.primaryDeep, fontWeight: '600' }}>
+                See all
+              </Typography>
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipsScroll}>
+            {['All', 'Food', 'Transport', 'Shopping', 'Bills', 'Health', 'General', 'Salary'].map(cat => {
+              const active = homeCategory === cat;
+              return (
+                <TouchableOpacity
+                  key={cat}
+                  onPress={() => setHomeCategory(cat)}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: active ? colors.primary : colors.canvas,
+                      borderColor: active ? colors.primary : colors.hairline,
+                    },
+                  ]}>
+                  <Typography
+                    variant="caption"
+                    style={{ color: active ? '#FFFFFF' : colors.body, fontWeight: '600' }}>
+                    {cat}
+                  </Typography>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
+          <View style={[styles.card, { backgroundColor: colors.canvas, borderColor: colors.hairline, paddingVertical: 4 }]}>
+            {filteredRecentExpenses.length > 0 ? (
+              filteredRecentExpenses.slice(0, 8).map((expense, index) => {
+                const isIncome = expense.amount > 0;
+                const absAmount = Math.abs(expense.amount);
+                const amountColor = isIncome ? colors.success : colors.error;
+                const prefix = isIncome ? '+' : '-';
+                const relativeTime = getRelativeTime(expense.created_at);
+                const isLast = index === Math.min(filteredRecentExpenses.length, 8) - 1;
+
+                return (
                   <TouchableOpacity
-                    key={cat}
+                    key={expense.id}
                     style={[
-                      styles.filterPill,
-                      dynamicStyles.filterPill,
-                      homeCategory === cat && dynamicStyles.filterPillActive
+                      styles.txRow,
+                      !isLast && { borderBottomWidth: 1, borderBottomColor: colors.canvasSoft2 },
                     ]}
-                    onPress={() => setHomeCategory(cat)}
-                  >
-                    <Typography 
-                      variant="caption" 
-                      style={[
-                        { color: colors.text, fontWeight: '500' },
-                        homeCategory === cat && dynamicStyles.filterPillTextActive
-                      ]}
-                    >
-                      {cat}
+                    onPress={() => navigation.navigate('TransactionDetail', { transaction: expense })}>
+                    <View style={styles.txLeft}>
+                      <View style={[styles.txIconTile, { backgroundColor: colors.canvasSoft2 }]}>
+                        {renderCategoryIcon(expense.category, colors.ink)}
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Typography variant="bodySmStrong" style={{ color: colors.ink }} numberOfLines={1}>
+                          {expense.merchant}
+                        </Typography>
+                        <View style={styles.txMetaRow}>
+                          <Typography variant="caption" style={{ color: colors.mute }}>
+                            {expense.category} · {relativeTime}
+                          </Typography>
+                        </View>
+                      </View>
+                    </View>
+                    <Typography
+                      variant="bodySmStrong"
+                      style={{ color: amountColor, fontVariant: ['tabular-nums'] }}>
+                      {prefix}₹{absAmount.toFixed(2)}
                     </Typography>
                   </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
-
-            <Card variant="marketing" style={styles.listCard}>
-              {filteredRecentExpenses.length > 0 ? (
-                filteredRecentExpenses.slice(0, 8).map((expense, index) => {
-                  const isIncome = expense.amount > 0;
-                  const absAmount = Math.abs(expense.amount);
-                  const amountColor = isIncome ? colors.success : colors.ink;
-                  const prefix = isIncome ? '+' : '-';
-                  const relativeTime = getRelativeTime(expense.created_at || expense.createdAt);
-
-                  return (
-                    <FadeInView key={expense.id} delay={300 + (index * 100)}>
-                      <TouchableOpacity 
-                        style={[styles.expenseItem, index !== Math.min(filteredRecentExpenses.length, 8) - 1 && styles.borderBottom, index !== Math.min(filteredRecentExpenses.length, 8) - 1 && dynamicStyles.borderBottom]}
-                        onPress={() => (navigation as any).navigate('TransactionDetail', { transaction: expense })}
-                      >
-                        <View style={styles.leftCol}>
-                          <View style={[styles.emojiWrapper, { backgroundColor: colors.canvasSoft2 }]}>
-                            {renderCategoryIcon(expense.category, colors.ink)}
-                          </View>
-                          <View>
-                            <Typography variant="bodyMdStrong">{expense.merchant}</Typography>
-                            <Typography variant="caption" style={{ color: colors.mute }}>
-                              {expense.category} • {relativeTime}
-                            </Typography>
-                          </View>
-                        </View>
-                        <Typography variant="bodyMdStrong" style={{ color: amountColor, fontVariant: ['tabular-nums'] }}>
-                          {prefix}₹{absAmount.toFixed(2)}
-                        </Typography>
-                      </TouchableOpacity>
-                    </FadeInView>
-                  );
-                })
-              ) : (
-                <View style={{ padding: spacing.lg }}>
-                  <Typography variant="bodyMd" style={{ color: colors.mute, textAlign: 'center' }}>
-                    {loading ? 'Loading...' : 'No transactions found.'}
-                  </Typography>
-                </View>
-              )}
-            </Card>
-          </FadeInView>
+                );
+              })
+            ) : (
+              <Typography variant="bodySm" style={{ color: colors.mute, textAlign: 'center', padding: 20 }}>
+                {loading ? 'Loading transactions...' : 'No transactions found.'}
+              </Typography>
+            )}
+          </View>
         </View>
       </ScrollView>
-
-      {/* AI Chatbot FAB */}
-      <FadeInView delay={500} style={[styles.fabContainer, { bottom: spacing.xl, right: spacing.lg }]}>
-        <TouchableOpacity 
-          style={[styles.fab, { backgroundColor: colors.primary, shadowColor: colors.ink }]}
-          onPress={() => (navigation as any).navigate('Chatbot')}
-        >
-          <Logo showText={false} size={28} color={colors.onPrimary} style={{ marginBottom: 0 }} />
-        </TouchableOpacity>
-      </FadeInView>
 
       <Dialog
         visible={isLogoutDialogVisible}
@@ -457,159 +484,210 @@ const Home = ({ navigation }: any) => {
 };
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    paddingBottom: spacing['4xl'],
+  screen: {
+    flex: 1,
   },
-  navBar: {
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingBottom: 32,
+  },
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: spacing.lg,
-    borderBottomWidth: 1,
-  },
-  appBrand: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  appName: {
-    marginLeft: spacing.xs,
+    paddingTop: 16,
+    paddingBottom: 16,
   },
   userInfo: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
   },
   avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: rounded.full,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: spacing.sm,
   },
-  logoutButton: {
-    padding: spacing.xs,
-  },
-  heroBand: {
-    // Styles moved to dynamicStyles for coloring
-  },
-  summaryContainer: {
-    flexDirection: 'row',
-    width: '100%',
-    justifyContent: 'space-evenly',
-    alignItems: 'center',
-  },
-  summaryBox: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  summaryDivider: {
-    width: 1,
+  iconCircle: {
+    width: 40,
     height: 40,
-  },
-  heroEyebrow: {
-    marginBottom: spacing.xs,
-  },
-  container: {
-    padding: spacing.lg,
-  },
-  section: {
-    marginTop: spacing.xl,
-  },
-  sectionTitle: {
-    marginBottom: spacing.sm,
-  },
-  graphCard: {
-    padding: spacing.md,
-  },
-  graphContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'flex-end',
-    height: 200,
-  },
-  barWrapper: {
-    flex: 1,
+    borderRadius: 20,
+    borderWidth: 1,
+    justifyContent: 'center',
     alignItems: 'center',
-    height: '100%',
+    position: 'relative',
   },
-  barChart: {
-    flex: 1,
-    width: '100%',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
+  unreadDot: {
+    position: 'absolute',
+    top: 9,
+    right: 9,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#F43F5E',
   },
-  bar: {
-    width: 24,
-    borderTopLeftRadius: rounded.xs,
-    borderTopRightRadius: rounded.xs,
+  heroCard: {
+    borderRadius: 24,
+    padding: 20,
+    shadowColor: '#059669',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.22,
+    shadowRadius: 16,
+    elevation: 6,
   },
-  barLabel: {
-    marginBottom: spacing.xxs,
-    fontSize: 10,
-  },
-  categoryLabel: {
-    marginTop: spacing.xs,
-  },
-  listCard: {
-    padding: 0,
-    overflow: 'hidden',
-  },
-  expenseItem: {
+  heroTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: spacing.lg,
   },
-  borderBottom: {
-    borderBottomWidth: 1,
+  monthPill: {
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
-  categoriesWrapper: {
-    marginBottom: spacing.md,
+  progressSection: {
+    marginTop: 16,
   },
-  categoriesScroll: {
-    paddingRight: spacing.lg,
+  progressLabels: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 6,
   },
-  filterPill: {
-    paddingHorizontal: spacing.md,
+  progressTrack: {
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 4,
+    backgroundColor: '#FFFFFF',
+  },
+  heroStatsRow: {
+    flexDirection: 'row',
+    marginTop: 18,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.16)',
+  },
+  heroStatItem: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  heroStatBorder: {
+    borderRightWidth: 1,
+    borderRightColor: 'rgba(255,255,255,0.16)',
+  },
+  card: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+  },
+  smsCard: {
+    marginTop: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  smsLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  smsIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  scanButton: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  section: {
+    marginTop: 24,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  catBarRow: {},
+  catBarLabels: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  catTrack: {
+    height: 6,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  catFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  aiBanner: {
+    marginTop: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  aiIconTile: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  aiTitleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  chipsScroll: {
+    gap: 8,
+    marginBottom: 12,
+  },
+  chip: {
+    paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: rounded.full,
-    marginRight: spacing.xs,
+    borderRadius: 999,
+    borderWidth: 1,
   },
-  leftCol: {
+  txRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
   },
-  emojiWrapper: {
-    width: 36,
-    height: 36,
-    borderRadius: rounded.full,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: spacing.md,
-  },
-  aiInsightCard: {
-    padding: spacing.md,
-    marginTop: spacing.md,
-  },
-  aiInsightHeader: {
+  txLeft: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.xs,
+    gap: 12,
+    marginRight: 12,
   },
-  fabContainer: {
-    position: 'absolute',
-    zIndex: 10,
-  },
-  fab: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+  txIconTile: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
-    elevation: 8,
+  },
+  txMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
   },
 });
 
