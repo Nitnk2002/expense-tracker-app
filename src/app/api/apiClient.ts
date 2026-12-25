@@ -1,14 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Base URL for physical device testing over local network (Host IP)
+// Base URL for VM backend behind Cloudflare Tunnel (https://expense.nitishk.tech)
 // AuthService runs on 9898
-export const API_BASE_URL = 'https://nitnkumar-expense-ai.hf.space/auth';
+export const API_BASE_URL = 'https://expense.nitishk.tech/auth';
 
 // ExpenseService runs on 9820
-export const EXPENSE_API_BASE_URL = 'https://nitnkumar-expense-ai.hf.space/expense';
+export const EXPENSE_API_BASE_URL = 'https://expense.nitishk.tech/expense';
 
 // Data Science / AI Service runs on 8010
-export const DS_API_BASE_URL = 'https://nitnkumar-expense-ai.hf.space/ds';
+export const DS_API_BASE_URL = 'https://expense.nitishk.tech/ds';
 
 interface FetchOptions extends RequestInit {
   requireAuth?: boolean;
